@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Медиа и Файловый шлюз</title>
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 20px auto; padding: 0 20px; }
+    section { margin-bottom: 40px; border: 1px solid #ddd; padding: 20px; border-radius: 8px; }
+    .file-item { margin: 8px 0; }
+    video, audio { width: 100%; max-width: 600px; margin-top: 15px; }
+  </style>
+</head>
+<body>
+  <h1>Практическая работа №4.1</h1>
+
+  <section>
+    <h2>Медиа плеер (с поддержкой перемотки)</h2>
+    <select id="mediaSelect"><option value="">Выберите файл...</option></select>
+    <div id="playerContainer"></div>
+  </section>
+
+  <section>
+    <h2>Архиватор файлов</h2>
+    <form id="archiveForm" method="GET" action="/api/archive">
+      <div id="filesList"></div>
+      <button type="submit" style="margin-top: 15px; padding: 10px 20px;">Скачать ZIP</button>
+    </form>
+  </section>
+
+  <script>
+    const mediaSelect = document.getElementById('mediaSelect');
+    const playerContainer = document.getElementById('playerContainer');
+
+    fetch('/api/media').then(r => r.json()).then(files => {
+      files.forEach(file => {
+        const opt = document.createElement('option');
+        opt.value = file.name;
+        opt.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} МБ)`;
+        mediaSelect.appendChild(opt);
+      });
+    });
+
+    mediaSelect.addEventListener('change', (e) => {
+      const filename = e.target.value;
+      playerContainer.innerHTML = '';
+      if (!filename) return;
+      const ext = filename.split('.').pop().toLowerCase();
+      let player;
+      if (['mp4', 'webm'].includes(ext)) { player = document.createElement('video'); player.controls = true; }
+      else if (['mp3', 'wav', 'ogg'].includes(ext)) { player = document.createElement('audio'); player.controls = true; }
+      else { playerContainer.textContent = 'Неподдерживаемый формат'; return; }
+      player.src = `/api/stream/${encodeURIComponent(filename)}`;
+      playerContainer.appendChild(player);
+    });
+
+    const filesList = document.getElementById('filesList');
+    fetch('/api/files').then(r => r.json()).then(files => {
+      files.forEach(file => {
+        const div = document.createElement('div');
+        div.className = 'file-item';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.name = 'files'; cb.value = file.name; cb.id = `f-${file.name}`;
+        const label = document.createElement('label');
+        label.htmlFor = `f-${file.name}`;
+        label.textContent = ` ${file.name} (${(file.size / 1024).toFixed(2)} КБ)`;
+        div.append(cb, label);
+        filesList.appendChild(div);
+      });
+    });
+
+    document.getElementById('archiveForm').addEventListener('submit', (e) => {
+      const checked = document.querySelectorAll('input[name="files"]:checked');
+      if (checked.length === 0) { e.preventDefault(); alert('Выберите хотя бы один файл!'); return; }
+      const params = new URLSearchParams();
+      checked.forEach(cb => params.append('files', cb.value));
+      e.target.action = `/api/archive?${params.toString()}`;
+    });
+  </script>
+</body>
+</html>
